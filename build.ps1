@@ -18,9 +18,12 @@ if ($Test) {
     if ($LASTEXITCODE) { throw 'Safety tests failed, so the app was not built.' }
 }
 
+# A program that is open cannot be overwritten, but it can be moved out of the way. It keeps running until it is closed.
+Get-ChildItem $out -Filter 'old-*.exe' | Remove-Item -ErrorAction SilentlyContinue
+if (Get-Process Deorbit -ErrorAction SilentlyContinue | Where-Object Path -eq "$root\Deorbit.exe") { Move-Item "$root\Deorbit.exe" "$out\old-$([guid]::NewGuid().ToString('N')).exe" }
 & "$root\src\shader.ps1" "$root\src\Planet.hlsl" "$out\Planet.ps"
 $files = @("$out\Planet.ps", "$root\src\Main.xaml", "$root\assets\Deorbit.ico") + (Get-ChildItem "$root\assets\worlds" -File | ForEach-Object FullName)
 $resources = $files | ForEach-Object { "/resource:$_,$(Split-Path $_ -Leaf)" }
 & $csc /nologo /unsafe /optimize+ /target:winexe /platform:x64 "/out:$root\Deorbit.exe" "/win32icon:$root\assets\Deorbit.ico" "/win32manifest:$root\src\app.manifest" $resources $refs $engine "$root\src\Planet.cs" "$root\src\App.cs"
-if ($LASTEXITCODE) { throw 'Deorbit did not compile. If it is open, close it and try again.' }
+if ($LASTEXITCODE) { throw 'Deorbit did not compile.' }
 "Built $root\Deorbit.exe"

@@ -41,7 +41,7 @@ namespace Deorbit
         public bool Checked { get { return check; } set { if (check == value) return; check = value; Raise("Checked"); if (OnCheck != null) OnCheck(this); } }
         public Action<Row> OnCheck;
         public bool Expanded { get { return expanded; } set { expanded = value; Raise("Expanded"); } }
-        public List<Row> Children { get; set; }
+        List<Row> children; public List<Row> Children { get { return children; } set { children = value; Raise("Children"); } }
         public Action Action1 { get; set; } public string Icon1 { get; set; } public string Tip1 { get; set; } public bool Has1 { get { return Action1 != null; } }
         public Action Action2 { get; set; } public string Icon2 { get; set; } public string Tip2 { get; set; } public bool Has2 { get { return Action2 != null; } }
         public event PropertyChangedEventHandler PropertyChanged;
@@ -233,7 +233,7 @@ namespace Deorbit
             {
                 if (!first)
                 {
-                    foreach (Process p in Process.GetProcessesByName("Deorbit")) if (p.MainWindowHandle != IntPtr.Zero) SetForegroundWindow(p.MainWindowHandle);
+                    foreach (Process p in Process.GetProcessesByName("Deorbit")) if (p.MainWindowHandle != IntPtr.Zero) { if (IsIconic(p.MainWindowHandle)) ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); }
                     return;
                 }
                 Application app = new Application();
@@ -244,6 +244,8 @@ namespace Deorbit
             }
         }
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
         public static void Crash(Exception e)
         {
             Log.Write("Error", e.GetType().Name + ": " + e.Message.Replace('\t', ' ').Replace("\r\n", " "), 0, "app error");
@@ -330,10 +332,13 @@ namespace Deorbit
             Clicks("ClList", r => { r.Expanded = !r.Expanded; });
             foreach (string t in new string[] { "FiArc", "FiIns", "FiDup" }) Get<RadioButton>(t).Checked += (s, e) => LoadFiles(false);
             Btn("FiScan").Click += (s, e) => LoadFiles(true);
-            Btn("FiPick").Click += (s, e) => { foreach (Row r in Rows("FiList")) { Finding f = r.Data as Finding; if (f != null && f.Sure && f.Note != "Keep") r.Checked = true; } };
+            Btn("FiPick").Click += (s, e) => Pick("FiList", f => FilesTab == "ins" || (f.Sure && f.Note != "Keep"));
             Btn("FiGo").Click += (s, e) => RemoveFiles();
             Btn("PrScan").Click += (s, e) => LoadProjects();
-            Btn("PrPick").Click += (s, e) => { foreach (Row r in Rows("PrList")) { Finding f = (Finding)r.Data; if (f.Sure && (DateTime.UtcNow - f.Write).TotalDays >= 30) r.Checked = true; } };
+            Btn("PrPick").Click += (s, e) => Pick("PrList", f => f.Sure && (DateTime.UtcNow - f.Write).TotalDays >= 30);
+            Clicks("FiList", r => { if (r.CanCheck) r.Checked = !r.Checked; }); Clicks("PrList", r => { if (r.CanCheck) r.Checked = !r.Checked; }); Clicks("HiList", r => { r.Expanded = !r.Expanded; });
+            Btn("StTask").Click += (s, e) => Open("taskmgr.exe", "/0 /startup");
+            Win.PreviewKeyDown += Keys; Win.PreviewMouseDown += (s, e) => { if (e.ChangedButton == MouseButton.XButton1 && page == "Space" && at != null && at.Parent != null) OpenNode(at.Parent); };
             Btn("PrGo").Click += (s, e) => RemoveProjects();
             Get<TextBox>("ApFind").TextChanged += (s, e) => DrawApps(false);
             Btn("ApStore").Click += (s, e) => Open("ms-settings:appsfeatures", null);
@@ -341,7 +346,7 @@ namespace Deorbit
             BuildTune();
             CleanIdle(); SpaceIdle();
             Get<RadioButton>("NavClean").IsChecked = true;
-            Win.Loaded += (s, e) => { Arrange(); Pulse(); };
+            Win.Loaded += (s, e) => { Arrange(); Pulse(); Task.Run(() => Deleter.Resume()); };
             Action state = () => sky.SetState(Win.IsActive, Win.WindowState != WindowState.Minimized);
             Win.Activated += (s, e) => state(); Win.Deactivated += (s, e) => state();
             Win.StateChanged += (s, e) =>
@@ -350,12 +355,42 @@ namespace Deorbit
                 root.Margin = new Thickness(max ? 7 : 0); Btn("CapMax").Content = max ? "\uE923" : "\uE922";
                 state();
             };
+            PlaceWindow();
             Win.Closing += (s, e) =>
             {
-                if (!working) return;
+                if (!working) { KeepWindow(); return; }
                 e.Cancel = true;
                 Ask("Still working", "Deorbit is in the middle of removing files. Close it when that has finished.", "OK", null);
             };
+        }
+
+        // ---- The window opens the size it was closed ------------------------------------------------
+
+        static string WindowFile { get { return Path.Combine(Env.Data, "window.txt"); } }
+        void PlaceWindow()
+        {
+            try
+            {
+                if (!File.Exists(WindowFile)) return;
+                double[] v = File.ReadAllText(WindowFile).Split(' ').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                Rect screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight), w = new Rect(v[0], v[1], v[2], v[3]);
+                w.Intersect(screen);
+                if (w.IsEmpty || w.Width < 400 || w.Height < 300) return;      // that screen is gone
+                Win.WindowStartupLocation = WindowStartupLocation.Manual; Win.Left = v[0]; Win.Top = v[1]; Win.Width = v[2]; Win.Height = v[3];
+                if (v[4] == 1) Win.WindowState = WindowState.Maximized;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (FormatException) { }
+            catch (IndexOutOfRangeException) { }
+            catch (ArgumentException) { }
+        }
+        void KeepWindow()
+        {
+            Rect r = Win.RestoreBounds; if (r.IsEmpty || !Win.ShowInTaskbar) return;
+            try { Directory.CreateDirectory(Env.Data); File.WriteAllText(WindowFile, string.Join(" ", new double[] { r.Left, r.Top, r.Width, r.Height, Win.WindowState == WindowState.Maximized ? 1 : 0 }.Select(x => x.ToString(System.Globalization.CultureInfo.InvariantCulture)))); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         void Frameless()
@@ -444,6 +479,25 @@ namespace Deorbit
             return b;
         }
 
+        /// <summary>Ticks every row that fits; pressing the button again clears them.</summary>
+        void Pick(string list, Func<Finding, bool> fits)
+        {
+            List<Row> l = Rows(list).Where(r => r.Data is Finding && fits((Finding)r.Data)).ToList(); bool on = l.Any(r => !r.Checked);
+            foreach (Row r in l) r.Checked = on;
+        }
+        /// <summary>F5 scans again, Backspace goes up a folder, Ctrl+F searches the apps.</summary>
+        void Keys(object sender, KeyEventArgs e)
+        {
+            if (Get<FrameworkElement>("Dim").Visibility == Visibility.Visible || cur.Scanning) return;
+            if (e.Key == Key.F5)
+            {
+                if (page == "Clean") ScanClean(); else if (page == "Files") LoadFiles(true); else if (page == "Projects") LoadProjects(); else if (page == "Apps") LoadApps(); else if (page == "Space" && map != null) ScanSpace(map.Root.Name); else return;
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Back && page == "Space" && !cur.Hero && at != null && at.Parent != null) { OpenNode(at.Parent); e.Handled = true; }
+            else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && page == "Apps") { Get<TextBox>("ApFind").Focus(); e.Handled = true; }
+        }
+
         IEnumerable<Row> Rows(string list) { return (Lst(list).ItemsSource as IEnumerable<Row>) ?? new Row[0]; }
 
         /// <summary>Click, Enter or Space on a row, unless it was a button or checkbox inside it.</summary>
@@ -476,11 +530,11 @@ namespace Deorbit
             Apply(true);
             if (n == "History") LoadHistory();
             else if (n == "Startup") LoadStartup();
+            else if (n == "Apps") { if (!cur.Hero) LoadApps(); }
             else if (loaded.Add(n))
             {
                 if (n == "Files") LoadFiles(true);
                 else if (n == "Projects") LoadProjects();
-                else if (n == "Apps") LoadApps();
             }
         }
         // ---- Which planet belongs to which page: double-click changes it, and the choice is remembered -------------
@@ -605,7 +659,7 @@ namespace Deorbit
                     }
                     catch (InvalidOperationException) { }
                 }
-                await Task.Delay(2000);
+                await Task.Delay(page == "Overview" && n > 1 ? 2000 : 500);
             }
         }
 
@@ -643,17 +697,17 @@ namespace Deorbit
             string sec = null;
             foreach (CleanGroup x in g.OrderBy(i => Array.IndexOf(order, i.Section)).ThenByDescending(i => i.Free).ThenByDescending(i => i.Busy))
             {
-                Row r = new Row { Title = x.Title, Detail = x.Detail, Data = x, HasCheck = true, Size = x.Free, SizeText = Fmt.Size(x.Free) };
+                Row r = new Row { Title = x.Title, Detail = x.Detail, Data = x, HasCheck = true, Size = x.Free, SizeText = x.Free > 0 ? Fmt.Size(x.Free) : "" };
                 if (x.Section != sec) { r.Header = sec = x.Section; if (sec == "Optional") r.Header = "Optional, off unless you choose it"; }
-                if (x.Busy > 0) r.Note = "Close " + (x.Owner ?? "the apps using it") + " to free " + Fmt.Size(x.Busy) + " more";
+                if (x.Busy > 0) r.Note = "Close " + (x.Owner ?? "the apps using it") + " to free " + Fmt.Size(x.Busy) + (x.Free > 0 ? " more" : "");
                 r.CanCheck = x.Free > 0;
                 r.Checked = x.OnByDefault && x.Free > 0;
                 r.OnCheck = z => CountClean();
                 r.Icon1 = "\uE70D"; r.Tip1 = "Show what is in here"; r.Action1 = () => { r.Expanded = !r.Expanded; };
                 r.Children = x.Items.OrderByDescending(i => i.Size).Take(60).Select(i =>
                 {
-                    Row c = new Row { Title = i.Path.Replace(Env.Profile, "~"), SizeText = Fmt.Size(i.Size), Note = i.InUse ? "in use" : null };
-                    if (i.Path != CleanRules.BinPath) { string p = i.Path; c.Icon1 = "\uE72E"; c.Tip1 = "Never clean this"; c.Action1 = () => ProtectItem(p); }
+                    Row c = new Row { Data = i, Title = i.Path.Replace(Env.Profile, "~"), SizeText = Fmt.Size(i.Size), Note = i.InUse ? "in use" : null };
+                    if (i.Path != CleanRules.BinPath) { string p = i.Path; c.Icon1 = "\uE72E"; c.Tip1 = "Never clean this"; CleanItem it = i; c.Action1 = () => ProtectItem(r, it); }
                     return c;
                 }).ToList();
                 if (x.Items.Count > 60) r.Children.Add(new Row { Title = "and " + (x.Items.Count - 60) + " smaller ones", SizeText = "" });
@@ -675,11 +729,14 @@ namespace Deorbit
             Btn("ClGo").Content = t > 0 ? "Clean " + Fmt.Size(t) : "Clean";
             Txt("ClTitle").Text = Fmt.Size(Rows("ClList").Sum(r => r.Size)) + " can go";
         }
-        async void ProtectItem(string path)
+        async void ProtectItem(Row r, CleanItem i)
         {
-            if (!await Ask("Never clean this?", path + "\n\nDeorbit will skip it from now on. You can undo this in History.", "Protect", "Cancel")) return;
-            Guard.Protect(path);
-            ScanClean();
+            if (!await Ask("Never clean this?", i.Path + "\n\nDeorbit will skip it from now on. You can undo this in History.", "Protect", "Cancel")) return;
+            Guard.Protect(i.Path);
+            // Only this row changes; everything else stays ticked as it was.
+            CleanGroup g = (CleanGroup)r.Data; g.Items.Remove(i); r.Size = g.Free; r.SizeText = Fmt.Size(g.Free);
+            r.Children = r.Children.Where(c => c.Data != i).ToList(); r.CanCheck = g.Free > 0; if (g.Free == 0) r.Checked = false;
+            CountClean();
         }
         async void CleanNow()
         {
@@ -690,22 +747,25 @@ namespace Deorbit
             if (!await Ask("Delete " + Fmt.Size(total) + " for good?", "These are deleted permanently, not moved to the Recycle Bin:\n\n" + list, "Delete", "Cancel")) return;
             if (working) return;
             working = true;
-            Outcome o = new Outcome(); string now = "";
+            Outcome o = new Outcome(); List<CleanGroup> groups = on.Select(r => (CleanGroup)r.Data).ToList(); List<Deleter.Aside> crumbs = null;
             shown = total;
-            Set("Clean", new Stage { Scanning = true, Amount = () => Math.Max(0, total - o.Freed), After = " to go", Say = () => "Burning up " + now, Progress = () => Math.Min(1, o.Freed / (double)total), Junk = () => JunkFor(Math.Max(0, total - o.Freed)) });
+            Set("Clean", new Stage { Scanning = true, Amount = () => Math.Max(0, total - o.Freed), After = " to go", Sub = "Burning up the biggest pieces first", Progress = () => Math.Min(1, o.Freed / (double)total), Junk = () => JunkFor(Math.Max(0, total - o.Freed)) });
             shown = total;
-            try
-            {
-                foreach (Row r in on)
-                {
-                    now = r.Title.Substring(0, 1).ToLowerInvariant() + r.Title.Substring(1);
-                    if (r.Title.EndsWith(" cache") || r.Title.Contains("Claude")) now = r.Title;
-                    CleanGroup g = (CleanGroup)r.Data;
-                    await Task.Run(() => CleanRules.Clean(g, o));
-                }
-            }
+            try { crumbs = await Task.Run(() => CleanRules.Quick(groups, o)); }
             finally { working = false; }
             Finished("Clean", o, " freed", FreeNow(), CleanIdle);
+            SweepUp("Clean", o, crumbs);
+        }
+
+        /// <summary>Tiny leftovers go in the background; the finish screen keeps counting until they are gone.</summary>
+        async void SweepUp(string key, Outcome o, List<Deleter.Aside> crumbs)
+        {
+            if (crumbs == null || crumbs.Count == 0) return;
+            Stage s = stages[key]; string normal = s.Sub; s.Sub = "Sweeping up tiny leftovers in the background. You can carry on.";
+            if (page == key) heroSub.Text = s.Sub;
+            await Task.Run(() => Deleter.Sweep(crumbs, o));
+            s.Sub = normal.Contains(" free.") ? FreeNow() + normal.Substring(normal.IndexOf(" free.") + 6) : normal;
+            if (page == key && stages[key] == s) { heroSub.Text = s.Sub; sky.StayAwake(1.5); }
         }
 
         // ---- Disk space --------------------------------------------------------------------------------
@@ -794,32 +854,33 @@ namespace Deorbit
         // ---- Downloads -------------------------------------------------------------------------------------
 
         CancellationTokenSource filesStop; List<Finding> dupes = new List<Finding>();
-        readonly Dictionary<string, List<Finding>> filesFound = new Dictionary<string, List<Finding>>();
         static List<string> MyFolders()
         {
             return new string[] { Env.Downloads, Env.Desktop, Env.Documents, Path.Combine(Env.Profile, "Pictures"), Path.Combine(Env.Profile, "Videos"), Path.Combine(Env.Profile, "Music") }.ToList();
         }
         string FilesTab { get { return Get<RadioButton>("FiArc").IsChecked == true ? "arc" : Get<RadioButton>("FiIns").IsChecked == true ? "ins" : "dup"; } }
+        readonly Dictionary<string, Task<List<Finding>>> filesJobs = new Dictionary<string, Task<List<Finding>>>();
+        readonly Dictionary<string, string> filesSay = new Dictionary<string, string>();
+        Task<List<Finding>> FilesJob(string tab)
+        {
+            Task<List<Finding>> t;
+            if (filesJobs.TryGetValue(tab, out t)) return t;
+            CancellationToken stop = filesStop.Token;
+            filesSay[tab] = tab == "arc" ? "Comparing each archive with the folder beside it" : tab == "ins" ? "Reading what each program says it is" : "Listing Downloads, Desktop, Documents and media folders";
+            return filesJobs[tab] = Task.Run(() => tab == "arc" ? Finders.ExtractedArchives(Env.Downloads) : tab == "ins" ? Finders.Installers(Env.Downloads, 14) : Finders.Duplicates(MyFolders(), 1 << 20, stop, m => { lock (filesSay) filesSay[tab] = m; }));
+        }
+        void ForgetFiles() { if (filesStop != null) filesStop.Cancel(); filesStop = new CancellationTokenSource(); filesJobs.Clear(); }
         async void LoadFiles(bool again)
         {
             if (working || pages.Count == 0) return;
-            string tab = FilesTab; List<Finding> f;
-            if (filesStop != null) filesStop.Cancel();
-            CancellationTokenSource mine = filesStop = new CancellationTokenSource();
-            if (again || !filesFound.TryGetValue(tab, out f))
-            {
-                string say = tab == "arc" ? "Comparing each archive with the folder beside it" : tab == "ins" ? "Reading what each program says it is" : "Listing Downloads, Desktop, Documents and media folders";
-                Set("Files", new Stage { Scanning = true, Big = tab == "arc" ? "Checking archives" : tab == "ins" ? "Looking for old installers" : "Hunting for duplicates", Say = () => say });
-                f = null;
-                try
-                {
-                    f = await Task.Run(() => tab == "arc" ? Finders.ExtractedArchives(Env.Downloads) : tab == "ins" ? Finders.Installers(Env.Downloads, 14) : Finders.Duplicates(MyFolders(), 1 << 20, mine.Token, m => say = m));
-                }
-                catch (OperationCanceledException) { }
-                catch (AggregateException e) { if (!mine.IsCancellationRequested) throw e.InnerExceptions[0]; }
-                if (filesStop != mine || f == null) return;
-                filesFound[tab] = f;
-            }
+            string tab = FilesTab; List<Finding> f = null;
+            if (again || filesStop == null) ForgetFiles();
+            CancellationTokenSource mine = filesStop; Task<List<Finding>> job = FilesJob(tab);
+            if (!job.IsCompleted) Set("Files", new Stage { Scanning = true, Big = tab == "arc" ? "Checking archives" : tab == "ins" ? "Looking for old installers" : "Hunting for duplicates", Say = () => { lock (filesSay) return filesSay[tab]; } });
+            try { f = await job; }
+            catch (OperationCanceledException) { return; }
+            catch (AggregateException e) { if (mine.IsCancellationRequested) return; filesJobs.Remove(tab); Set("Files", new Stage { Big = "The search stopped", Sub = e.InnerExceptions[0].Message, Buttons = new Button[] { Big("Try again", true, () => LoadFiles(true)) } }); return; }
+            if (filesStop != mine || FilesTab != tab || working) return;
             if (tab == "dup") dupes = f;
             string last = null;
             List<Row> rows = new List<Row>();
@@ -833,13 +894,15 @@ namespace Deorbit
                 rows.Add(r);
             }
             Lst("FiList").ItemsSource = rows; CountFiles();
-            Btn("FiPick").Visibility = tab == "ins" ? Visibility.Collapsed : Visibility.Visible;
+            Btn("FiPick").Content = tab == "ins" ? "Select all" : "Select suggested"; Btn("FiPick").IsEnabled = rows.Count > 0;
             long all = tab == "dup" ? f.Where(x => x.Note != "Keep").Sum(x => x.Size) : f.Sum(x => x.Size);
             Txt("FiSub").Text = f.Count == 0 ? "Nothing found here." :
                 tab == "arc" ? Fmt.Size(all) + " in archives you have already unpacked. For suggested ones, every file name and size matches." :
                 tab == "ins" ? Fmt.Size(all) + " in setup files and unfinished downloads older than two weeks." :
                 Fmt.Size(all) + " in extra copies. One copy always stays, and only obvious \"(1)\" style copies are suggested.";
             ShowList("Files");
+            // Get the slower tabs ready while this one is being looked at.
+            foreach (string next in new string[] { "arc", "ins", "dup" }) { if (filesStop != mine) return; try { await FilesJob(next); } catch (OperationCanceledException) { return; } catch (AggregateException) { } }
         }
         void CountFiles()
         {
@@ -866,7 +929,7 @@ namespace Deorbit
                 });
             }
             finally { working = false; }
-            filesFound.Clear();
+            ForgetFiles();
             Finished("Files", o, " recycled", "Empty the Recycle Bin to get the space back.", () => LoadFiles(true), Big("Open Recycle Bin", false, () => Open("explorer.exe", "shell:RecycleBinFolder")));
         }
 
@@ -889,7 +952,7 @@ namespace Deorbit
                 return r;
             }).ToList();
             CountProjects();
-            Txt("PrSub").Text = f.Count == 0 ? "No rebuildable folders found." : Fmt.Size(f.Sum(x => x.Size)) + " in folders your tools can recreate. Your own code is never listed.";
+            Txt("PrSub").Text = f.Count == 0 ? "No rebuildable folders found." : Fmt.Size(f.Sum(x => x.Size)) + " in folders that npm, Python and other tools made. Your own code is never listed.";
             ShowList("Projects");
         }
         void CountProjects()
@@ -908,8 +971,11 @@ namespace Deorbit
             Outcome o = new Outcome(); working = true;
             Set("Projects", new Stage { Scanning = true, Amount = () => Math.Max(0, total - o.Freed), After = " to go", Sub = "Removing folders you can rebuild", Progress = () => Math.Min(1, o.Freed / (double)total) });
             shown = total;
-            try { await Task.Run(() => { foreach (Finding f in pick) Deleter.Delete(f.Path, f.Identity, HowToDelete.Whole, "Project folder", o, IntPtr.Zero); }); } finally { working = false; }
+            CleanGroup g = new CleanGroup { Key = "projects", Title = "Project folder", Items = pick.Select(f => new CleanItem { Path = f.Path, Identity = f.Identity, Size = f.Size, How = HowToDelete.Whole }).ToList() };
+            List<Deleter.Aside> crumbs = null;
+            try { crumbs = await Task.Run(() => CleanRules.Quick(new List<CleanGroup> { g }, o)); } finally { working = false; }
             Finished("Projects", o, " freed", FreeNow(), LoadProjects);
+            SweepUp("Projects", o, crumbs);
         }
 
         // ---- Apps ------------------------------------------------------------------------------------------------
@@ -918,9 +984,10 @@ namespace Deorbit
         readonly Dictionary<string, ImageSource> icons = new Dictionary<string, ImageSource>();
         async void LoadApps()
         {
-            Txt("ApSub").Text = "Reading installed apps…";
-            apps = await Task.Run(() => Apps.List());
-            DrawApps(true);
+            if (apps.Count == 0) Txt("ApSub").Text = "Reading installed apps…";
+            List<AppInfo> l = await Task.Run(() => Apps.List());
+            if (apps.Count > 0 && l.Count == apps.Count && l.Zip(apps, (x, y) => x.KeyPath == y.KeyPath && x.Version == y.Version).All(x => x)) return;   // nothing new: keep the scroll position
+            apps = l; DrawApps(true);
             ShowList("Apps");
             // Icons arrive one by one so the list never waits for them.
             foreach (AppInfo a in apps.ToList())
@@ -1058,6 +1125,7 @@ namespace Deorbit
 
         // ---- History ---------------------------------------------------------------------------------------------------
 
+        static DateTime When(string[] a) { DateTime t; DateTime.TryParse(a[0], out t); return t; }
         void LoadHistory()
         {
             List<string[]> h = Log.Read(); h.Reverse();
@@ -1066,12 +1134,27 @@ namespace Deorbit
             Txt("HiSub").Text = h.Count == 0 ? "Nothing removed yet. Everything Deorbit does will be listed here." : Fmt.Size(total) + " removed so far. The newest entries come first.";
             List<Row> rows = Guard.UserProtected().Select(p => new Row { Title = p, Detail = "Deorbit never touches this", SizeText = "", Icon1 = "\uE785", Tip1 = "Stop protecting this", Action1 = () => { Guard.Unprotect(p); LoadHistory(); } }).ToList();
             if (rows.Count > 0) rows[0].Header = "Protected by you";
-            List<Row> log = h.Take(500).Select(a =>
+            // One line per kind of thing and run, not one per folder: a single clean can touch hundreds.
+            List<Row> log = new List<Row>(); string lastDay = null;
+            for (int i = 0; i < h.Count && log.Count < 200; )
             {
-                long b; long.TryParse(a[3], out b);
-                return new Row { Title = a[2].Replace(Env.Profile, "~"), Detail = a[1] + ", " + a[0], Note = a[4], SizeText = b > 0 ? Fmt.Size(b) : "" };
-            }).ToList();
-            if (log.Count > 0) log[0].Header = "Activity";
+                int j = i + 1; DateTime t = When(h[i]);
+                while (j < h.Count && h[j][1] == h[i][1] && (When(h[j - 1]) - When(h[j])).TotalMinutes < 2) j++;
+                List<string[]> run = h.GetRange(i, j - i); i = j;
+                long sum = run.Sum(a => { long b; long.TryParse(a[3], out b); return b; });
+                Row r = new Row { SizeText = sum > 0 ? Fmt.Size(sum) : "" }; string day = t.Date == DateTime.Today ? "Today" : t.Date == DateTime.Today.AddDays(-1) ? "Yesterday" : t.ToString("d MMMM yyyy");
+                if (day != lastDay) r.Header = lastDay = day;
+                if (run.Count == 1) { r.Title = run[0][2].Replace(Env.Profile, "~"); r.Detail = run[0][1] + ", " + t.ToString("HH:mm"); r.Note = run[0][4]; }
+                else
+                {
+                    int kept = run.Count(a => a[4].StartsWith("skipped") || a[4].StartsWith("failed") || a[4].StartsWith("leftovers"));
+                    r.Title = run[0][1]; r.Detail = Fmt.Count(run.Count, "item", "items") + ", " + t.ToString("HH:mm"); r.Note = kept > 0 ? kept + " left in place" : run[0][4];
+                    r.Icon1 = "\uE70D"; r.Tip1 = "Show the items"; r.Action1 = () => { r.Expanded = !r.Expanded; };
+                    r.Children = run.Take(100).Select(a => { long b; long.TryParse(a[3], out b); return new Row { Title = a[2].Replace(Env.Profile, "~"), Note = a[4].StartsWith("skipped") ? a[4] : null, SizeText = b > 0 ? Fmt.Size(b) : "" }; }).ToList();
+                    if (run.Count > 100) r.Children.Add(new Row { Title = "and " + (run.Count - 100) + " more in the log file", SizeText = "" });
+                }
+                log.Add(r);
+            }
             Lst("HiList").ItemsSource = rows.Concat(log).ToList();
            
         }

@@ -43,7 +43,7 @@ namespace Deorbit
 
         static CleanItem Make(string path, HowToDelete how)
         {
-            if (Guard.Check(path) != null) return null;
+            if (Guard.Check(path) != null || Deleter.IsActive(path)) return null;
             Entry e;
             if (!Native.Stat(path, out e) || e.IsLink) return null;
             string id = Native.Identity(path);
@@ -89,7 +89,7 @@ namespace Deorbit
             {
                 if (e.IsLink) return;
                 string p = Path.Combine(Env.Temp, e.Name);
-                if (Guard.Check(p) != null) return;
+                if (Guard.Check(p) != null || Deleter.IsActive(p)) return;
                 Measured m = Walk.Measure(p);
                 if (m.Size == 0) return;
                 double hours = (DateTime.UtcNow - m.Newest).TotalHours;
@@ -206,7 +206,7 @@ namespace Deorbit
                     CleanGroup g;
                     if (!byApp.TryGetValue(app, out g))
                         byApp[app] = g = new CleanGroup { Key = "app-" + app, Section = "Apps and browsers", Title = app + " cache", Owner = app,
-                            Detail = "Cached pages, scripts and graphics. History, passwords, logins and settings stay." };
+                            Detail = "Logins, history and settings stay." };
                     foreach (CleanItem i in items) { i.InUse = busy; g.Items.Add(i); }
                     if (sw != null && sw.Size > 0) { sw.InUse = busy; offline.Items.Add(sw); }
                 }
@@ -281,29 +281,48 @@ namespace Deorbit
             yield return g;
         }
 
-        public static void Clean(CleanGroup g, Outcome o)
+        /// <summary>Everything at once and to the end, crumbs included.</summary>
+        public static void Clean(CleanGroup g, Outcome o) { Deleter.Sweep(Quick(new List<CleanGroup> { g }, o), o); }
+
+        /// <summary>Frees nearly all the space within seconds. What it returns still has to be swept (Deleter.Sweep).</summary>
+        public static List<Deleter.Aside> Quick(List<CleanGroup> groups, Outcome o)
         {
-            foreach (CleanItem i in g.Items)
+            List<Deleter.Aside> aside = new List<Deleter.Aside>();
+            foreach (CleanGroup g in groups)
+                Work.Each(g.Items, i =>
+                {
+                    try { CleanOne(g, i, o, aside); }
+                    catch (Exception e) { o.Skip(i.Path, e.Message); }   // one bad item must not stop the rest
+                }, Deleter.Threads);
+            if (aside.Count > 0) Deleter.FreeBig(aside, o);
+            return aside;
+        }
+
+        static void CleanOne(CleanGroup g, CleanItem i, Outcome o, List<Deleter.Aside> aside)
+        {
+            if (i.Path == BinPath)
             {
-                if (i.Path == BinPath)
-                {
-                    if (Native.EmptyRecycleBin()) { o.Freed += i.Size; o.Done++; Log.Write(g.Title, i.Path, i.Size, "emptied"); }
-                    else o.Skip(i.Path, "could not be emptied");
-                    continue;
-                }
-                // The scan may be minutes old: an app can have opened, or a temp folder come back to life.
-                if (g.Owner != null || g.Key == "offline")
-                {
-                    string profile = Path.GetDirectoryName(i.Path);
-                    if (g.Key == "offline") profile = Path.GetDirectoryName(profile);
-                    if (ProfileInUse(profile)) { o.Skip(i.Path, "app is open"); continue; }
-                }
-                if (g.Key == "temp-old" && !i.Path.EndsWith(Deleter.Suffix, StringComparison.OrdinalIgnoreCase)
-                    && (DateTime.UtcNow - Walk.Measure(i.Path).Newest).TotalHours < TempDays * 24) { o.Skip(i.Path, "changed since the scan"); continue; }
-                if (g.Key == "temp-profiles" && ((DateTime.UtcNow - Walk.Measure(i.Path).Newest).TotalHours < 1 || !IsThrowawayProfile(i.Path)))
-                { o.Skip(i.Path, "changed since the scan"); continue; }
-                Deleter.Delete(i.Path, i.Identity, i.How, g.Title, o, IntPtr.Zero);
+                if (Native.EmptyRecycleBin()) { o.Free(i.Size); o.Finish(); Log.Write(g.Title, i.Path, i.Size, "emptied"); }
+                else o.Skip(i.Path, "could not be emptied");
+                return;
             }
+            // The scan may be minutes old: an app can have opened, or a temp folder come back to life.
+            if (g.Owner != null || g.Key == "offline")
+            {
+                string profile = Path.GetDirectoryName(i.Path);
+                if (g.Key == "offline") profile = Path.GetDirectoryName(profile);
+                if (ProfileInUse(profile)) { o.Skip(i.Path, "app is open"); return; }
+            }
+            if (g.Key == "temp-old" && !i.Path.EndsWith(Deleter.Suffix, StringComparison.OrdinalIgnoreCase)
+                && (DateTime.UtcNow - Walk.Measure(i.Path).Newest).TotalHours < TempDays * 24) { o.Skip(i.Path, "changed since the scan"); return; }
+            if (g.Key == "temp-profiles" && ((DateTime.UtcNow - Walk.Measure(i.Path).Newest).TotalHours < 1 || !IsThrowawayProfile(i.Path)))
+            { o.Skip(i.Path, "changed since the scan"); return; }
+            if (i.How == HowToDelete.Whole && Directory.Exists(i.Path))
+            {
+                Deleter.Aside a = Deleter.SetAside(i.Path, i.Identity, g.Title, i.Size, o);
+                if (a != null) lock (aside) aside.Add(a);
+            }
+            else Deleter.Delete(i.Path, i.Identity, i.How, g.Title, o, IntPtr.Zero);
         }
     }
 }

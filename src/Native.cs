@@ -290,11 +290,11 @@ namespace Deorbit
     public static class Work
     {
         public static readonly int Threads = Math.Max(2, Math.Min(6, Environment.ProcessorCount / 2 - 1));
-        public static void Each<T>(IEnumerable<T> source, Action<T> body)
+        public static void Each<T>(IEnumerable<T> source, Action<T> body, int threads = 0)
         {
             List<T> items = new List<T>(source);
             int next = -1; List<Exception> errors = new List<Exception>();
-            Run(Math.Min(Threads, items.Count), () =>
+            Run(Math.Min(threads > 0 ? threads : Threads, items.Count), () =>
             {
                 int i;
                 while ((i = System.Threading.Interlocked.Increment(ref next)) < items.Count && errors.Count == 0)

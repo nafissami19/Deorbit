@@ -124,6 +124,37 @@ static class Tests
         Del(Env.Temp + @"\readonly", HowToDelete.Whole);
         Is(!Directory.Exists(Env.Temp + @"\readonly"), "read-only files are handled");
 
+        // Many threads on one big tree: a crowded folder, nested ones, a junction, a read-only file and one that is open.
+        string crowd = Env.Temp + @"\crowd"; long sum = 0;
+        for (int i = 0; i < 1300; i++) { Put(crowd + (i < 900 ? @"\f" + i : @"\d" + i % 40 + @"\e" + i % 7 + @"\f" + i), 100 + i, 9); sum += 100 + i; }
+        File.SetAttributes(crowd + @"\f5", FileAttributes.ReadOnly); Junction(crowd + @"\d3\link", Env.Documents + @"\thesis");
+        using (new FileStream(crowd + @"\d4\e2\f" + Directory.GetFiles(crowd + @"\d4\e2")[0].Split('f').Last(), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            long held = new FileInfo(Directory.GetFiles(crowd + @"\d4\e2")[0]).Length;
+            o = Del(crowd, HowToDelete.Contents);
+            Is(o.Freed == sum - held && o.Skipped == 1 && Directory.GetFiles(crowd, "*", SearchOption.AllDirectories).Length == 1, "parallel delete frees exactly everything but the open file");
+        }
+        o = Del(crowd, HowToDelete.Whole);
+        Is(!Directory.Exists(crowd) && File.Exists(prize), "parallel delete finishes the job and leaves the junction's target alone");
+        CleanGroup many = new CleanGroup { Key = "x", Title = "many" }; long all = 0;
+        for (int i = 0; i < 60; i++) { string q = Env.Temp + @"\many" + i; for (int k = 0; k < 12; k++) { Put(q + @"\s" + k % 3 + @"\f" + k, 50 + i, 9); all += 50 + i; } many.Items.Add(new CleanItem { Path = q, Identity = i == 7 ? "someone else" : Native.Identity(q), Files = 12, How = HowToDelete.Whole }); }
+        o = new Outcome(); CleanRules.Clean(many, o);
+        Is(o.Done == 59 && o.Skipped == 1 && o.Freed == all - 12 * 57 && Directory.Exists(Env.Temp + @"\many7"), "items cleaned side by side are counted exactly, and a swapped one is kept");
+        Wipe(Env.Temp + @"\many7");
+
+        // Quick mode: big files first, crumbs later, and a sweep that was cut short is finished by the next start.
+        string q1 = Env.Temp + @"\quick"; Put(q1 + @"\a\big.bin", 900000, 9); Put(q1 + @"\a\b\tiny.txt", 40, 9); Junction(q1 + @"\a\link", Env.Documents + @"\thesis");
+        CleanGroup quick = new CleanGroup { Key = "x", Title = "quick" }; quick.Items.Add(new CleanItem { Path = q1, Identity = Native.Identity(q1), Size = 900040, How = HowToDelete.Whole });
+        o = new Outcome(); List<Deleter.Aside> crumbs = CleanRules.Quick(new List<CleanGroup> { quick }, o); string aside = crumbs[0].Path;
+        Is(o.Freed == 900000 && !Directory.Exists(q1) && File.Exists(aside + @"\a\b\tiny.txt"), "quick mode frees the big file and leaves the crumb for later");
+        Is(!CleanRules.Scan().SelectMany(x => x.Items).Any(i => i.Path == aside), "a folder on its way out is not offered again");
+        Put(q1 + @"\new.txt", 10, 9); Is(Deleter.SetAside(q1, null, "test", 10, new Outcome()).Path != aside, "a new folder of the same name gets its own place");
+        string notes = Env.Data + @"\pending.txt", innocent = Env.Documents + @"\mine"; Put(innocent + @"\keep.txt", 10, 9);
+        Is(File.ReadAllText(notes).Contains(aside), "the unfinished sweep is written down");
+        File.AppendAllText(notes, innocent + "\r\n" + Env.Documents + "\r\n"); Deleter.Resume();
+        Is(!Directory.Exists(aside) && File.Exists(prize) && File.Exists(innocent + @"\keep.txt"), "resume finishes the sweep and touches nothing it did not rename itself");
+        Wipe(q1 + Deleter.Suffix); Wipe(q1 + ".2" + Deleter.Suffix); Wipe(innocent); if (File.Exists(notes)) File.Delete(notes);
+
         string deep = Env.Temp + @"\deep", cur = deep;
         Directory.CreateDirectory(deep);
         for (int i = 0; i < 12; i++) { cur += "\\" + new string((char)('a' + i), 30); Mk(cur); }
@@ -235,6 +266,7 @@ static class Tests
         string one = Put(d + @"\report.pdf", 3 << 20, 5);
         File.Copy(one, d + @"\report (1).pdf"); File.Copy(one, d + @"\sub-report.pdf");
         byte[] b = File.ReadAllBytes(one); b[1000000] ^= 1; File.WriteAllBytes(d + @"\near.pdf", b);
+        Directory.CreateDirectory(d + @"\mod"); File.Copy(one, d + @"\mod\a.bin"); File.Copy(one, d + @"\mod\b.bin");
         Directory.CreateDirectory(d + @"\game"); File.Copy(one, d + @"\game\asset.bin"); Put(d + @"\game\engine.dll", 10, 5);
         List<Finding> f = Finders.Duplicates(new string[] { d }, 1 << 20, CancellationToken.None, null);
         Is(f.Count == 3, "three identical files found, near match and game folder ignored (got " + f.Count + ")");

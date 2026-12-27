@@ -38,6 +38,12 @@ The specks around the planet on the Clean page are your junk: more junk, more sp
 
 Settings and history are in `%LOCALAPPDATA%\Deorbit`.
 
+## Fast cleaning
+
+Windows removes thousands of tiny files slowly, but a few big files hold nearly all the space. So Deorbit checks each folder, sets
+it aside under a temporary name, frees the big files of all of them first, and sweeps up the crumbs in the background. If the app
+is closed during that sweep, it finishes the next time it starts.
+
 ## Staying light
 
 Only the planet's small square is repainted, at your screen's own speed; the rest of the window is painted once and left alone.

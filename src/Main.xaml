@@ -262,6 +262,7 @@
 
         <DockPanel x:Name="PageStartup">
           <StackPanel Style="{StaticResource Head}"><TextBlock Style="{StaticResource H1}" Text="Startup"/><TextBlock x:Name="StSub" Style="{StaticResource Sub}"/></StackPanel>
+          <DockPanel Style="{StaticResource Bar}"><Button x:Name="StTask" Content="Open Task Manager" HorizontalAlignment="Left" ToolTip="Entries for all users can be switched there"/></DockPanel>
           <Border Style="{StaticResource Panel}"><ListBox x:Name="StList" ItemTemplate="{StaticResource SwitchRow}" Margin="4,8,0,8"/></Border>
         </DockPanel>
 
@@ -273,7 +274,7 @@
         <DockPanel x:Name="PageHistory">
           <StackPanel Style="{StaticResource Head}"><TextBlock Style="{StaticResource H1}" Text="History"/><TextBlock x:Name="HiSub" Style="{StaticResource Sub}"/></StackPanel>
           <DockPanel Style="{StaticResource Bar}"><TextBlock DockPanel.Dock="Right" Style="{StaticResource Label}" VerticalAlignment="Center" Text="Planet maps: Solar System Scope, CC BY 4.0, from NASA data"/><Button x:Name="HiOpen" Content="Open log file" HorizontalAlignment="Left"/></DockPanel>
-          <Border Style="{StaticResource Panel}"><ListBox x:Name="HiList" ItemTemplate="{StaticResource Row}" Margin="4,8,0,8"/></Border>
+          <Border Style="{StaticResource Panel}"><ListBox x:Name="HiList" ItemTemplate="{StaticResource CleanRow}" Margin="4,8,0,8"/></Border>
         </DockPanel>
       </Grid>
     </Grid>

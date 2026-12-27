@@ -192,12 +192,12 @@ namespace Deorbit
                         string where = ZipUnpackedAt(p, at.Key, Path.Combine(at.Key, stem));
                         if (where == null) continue;
                         f.Sure = true;
-                        f.Note = "All files inside are also in " + Path.GetFileName(where);
+                        f.Note = "Unpacked in " + Path.GetFileName(where);
                     }
                     else
                     {
                         if (!dirs.ContainsKey(stem) || Walk.Measure(Path.Combine(at.Key, stem)).Size < e.Size) continue;
-                        f.Note = "A larger folder with the same name is next to it. Contents not compared.";
+                        f.Note = "Probably unpacked, but not verified";
                     }
                     f.Identity = Native.Identity(p);
                     found.Add(f);
@@ -257,16 +257,35 @@ namespace Deorbit
                     else if ((DateTime.UtcNow - e.Write).TotalDays >= minDays && e.Size >= 256 * 1024) files.Add(new KeyValuePair<string, Entry>(p, e));
                 }
             }
+            // The virus scanner checks a program the first time it is opened, which can take seconds. So remember the answers.
+            ConcurrentDictionary<string, string> known = LoadKnown(); int before = known.Count;
             ConcurrentBag<Finding> found = new ConcurrentBag<Finding>();
             Work.Each(files, f =>
             {
-                string note = SetupNote(f.Key, f.Value);
+                string note = SetupNote(f.Key, f.Value, known);
                 if (note != null && Real(f.Key, f.Value)) found.Add(new Finding { Path = f.Key, Size = f.Value.Size, Write = f.Value.Write, Note = note, Identity = Native.Identity(f.Key) });
             });
+            if (known.Count != before) SaveKnown(known);
             return found.OrderByDescending(f => f.Size).ToList();
         }
 
-        static string SetupNote(string p, Entry e)
+        static string KnownFile { get { return Path.Combine(Env.Data, "programs.txt"); } }
+        static ConcurrentDictionary<string, string> LoadKnown()
+        {
+            ConcurrentDictionary<string, string> d = new ConcurrentDictionary<string, string>();
+            try { if (File.Exists(KnownFile)) foreach (string l in File.ReadAllLines(KnownFile)) { int t = l.IndexOf('\t'); if (t > 0) d[l.Substring(t + 1)] = l.Substring(0, t); } }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return d;
+        }
+        static void SaveKnown(ConcurrentDictionary<string, string> d)
+        {
+            try { Directory.CreateDirectory(Env.Data); File.WriteAllLines(KnownFile, d.Reverse().Take(3000).Select(k => k.Value + "\t" + k.Key)); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        static string SetupNote(string p, Entry e, ConcurrentDictionary<string, string> known)
         {
             string ext = Path.GetExtension(e.Name).ToLowerInvariant(), n = e.Name.ToLowerInvariant();
             if (ext == ".msi" || ext == ".msix" || ext == ".msixbundle" || ext == ".appx" || ext == ".appxbundle") return "Windows installer package";
@@ -274,16 +293,23 @@ namespace Deorbit
             if (ext != ".exe") return null;
             if (SetupWords.Any(w => n.Contains(w))) return "Setup program";
             if (e.IsCloudOnly) return null;
+            string key = p + "|" + e.Size + "|" + e.Write.Ticks, was;
+            if (known.TryGetValue(key, out was)) return was == "setup" ? "Setup program" : null;
             try
             {
                 System.Diagnostics.FileVersionInfo v = System.Diagnostics.FileVersionInfo.GetVersionInfo(p);
                 string d = ((v.FileDescription ?? "") + " " + (v.InternalName ?? "") + " " + (v.OriginalFilename ?? "") + " " + (v.Comments ?? "")).ToLowerInvariant();
-                return d.Contains("setup") || d.Contains("install") ? "Setup program" : null;
+                bool yes = d.Contains("setup") || d.Contains("install"); known[key] = yes ? "setup" : "other";
+                return yes ? "Setup program" : null;
             }
             catch (IOException) { return null; }
         }
 
         // ---- Duplicates -----------------------------------------------------------------------
+
+        /// <summary>Kinds of file people save twice by accident. Data files of games and mods are often identical on purpose.</summary>
+        static readonly HashSet<string> Personal = new HashSet<string>((".pdf .doc .docx .ppt .pptx .xls .xlsx .odt .txt .csv .rtf .epub .jpg .jpeg .png .gif .webp .heic .tif .tiff .psd .ai .svg "
+            + ".mp4 .mkv .mov .avi .webm .wmv .m4v .mp3 .wav .flac .m4a .aac .ogg .zip .rar .7z .iso .exe .msi .apk").Split(' '), StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Inside a program, game or code project identical files are normal and needed.</summary>
         static bool IsProgramFolder(List<Entry> l)
@@ -312,7 +338,7 @@ namespace Deorbit
                     {
                         string p = d.TrimEnd('\\') + "\\" + e.Name;
                         if (e.IsDir) { if (!e.IsLink && !e.Name.StartsWith(".", StringComparison.Ordinal)) todo.Push(p); continue; }
-                        if (e.Size < minSize || e.IsLink || e.IsCloudOnly) continue; // hashing a cloud file would download it
+                        if (e.Size < minSize || e.IsLink || e.IsCloudOnly || !Personal.Contains(Path.GetExtension(e.Name))) continue; // hashing a cloud file would download it
                         List<Finding> same;
                         if (!bySize.TryGetValue(e.Size, out same)) bySize[e.Size] = same = new List<Finding>();
                         same.Add(new Finding { Path = p, Size = e.Size, Write = e.Write });
@@ -355,7 +381,7 @@ namespace Deorbit
             try
             {
                 using (FileStream s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 20, FileOptions.SequentialScan))
-                using (SHA256 sha = SHA256.Create())
+                using (SHA256 sha = new SHA256Cng())   // Windows' own, several times faster than the .NET one
                 {
                     byte[] buf = new byte[sampleOnly ? 1 << 16 : 1 << 20];
                     if (sampleOnly)
@@ -441,7 +467,7 @@ namespace Deorbit
                     case ".venv": case "venv":
                         artifact = File.Exists(Path.Combine(p, "pyvenv.cfg"));
                         sure = has("requirements.txt") || has("pyproject.toml");
-                        note = sure ? "Reinstall from the project's requirements" : "No requirements file: you would have to remember what was installed";
+                        note = sure ? "Can be reinstalled" : "Cannot be recreated automatically";
                         break;
                     default:
                         artifact = false;
@@ -450,8 +476,8 @@ namespace Deorbit
                 }
                 if (artifact)
                 {
-                    if (e.Name == "node_modules" && !sure) note = "No package.json beside it: may belong to an installed tool";
-                    if (Guard.Check(p) == null) found.Add(new Finding { Path = p, Note = note, Sure = sure });
+                    if (e.Name == "node_modules" && !sure) note = "May belong to an installed tool";
+                    if (Guard.Check(p) == null && !Deleter.IsActive(p)) found.Add(new Finding { Path = p, Note = note, Sure = sure });
                     continue;
                 }
                 // Hidden folders hold installed tools, not projects. T3 keeps its projects in .t3.

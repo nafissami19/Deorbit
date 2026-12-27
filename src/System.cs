@@ -104,6 +104,8 @@ namespace Deorbit
                 catch (IOException) { f = null; }
                 catch (UnauthorizedAccessException) { f = null; }
             }
+            string un, rest;
+            if (string.IsNullOrEmpty(f) && Split(a.Uninstall, out un, out rest) && un.IndexOf("msiexec", StringComparison.OrdinalIgnoreCase) < 0 && File.Exists(un)) f = un;
             IntPtr h;
             if (string.IsNullOrEmpty(f) || SHDefExtractIconW(f, index, 0, out h, IntPtr.Zero, 48) != 0 || h == IntPtr.Zero) return null;
             try

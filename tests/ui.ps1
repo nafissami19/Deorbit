@@ -16,6 +16,7 @@ Put "$temp\keepme\b.bin" 2000000
 Put "$user\Documents\essay.docx" 5000
 Put "$user\Downloads\pack\data.bin" 2500000
 [IO.Compression.ZipFile]::CreateFromDirectory("$user\Downloads\pack", "$user\Downloads\pack.zip")
+Put "$user\Downloads\OldSetup.exe" 1200000
 Put "$user\Documents\report.pdf" 1500000
 Copy-Item "$user\Documents\report.pdf" "$user\Documents\report (1).pdf"
 Put "$user\code\web\package.json" 20
@@ -60,7 +61,7 @@ try {
     Click 'Clean 5 MB'; Click 'Cancel'
     Check ((Test-Path "$temp\junk\a.bin") -and (Test-Path "$temp\keepme\b.bin")) 'Cancel removes nothing'
     Click 'Show what is in here'; Click 'Never clean this' 1; Click 'Protect'
-    Click 'Review'; Click 'Clean 3 MB'; Click 'Delete'; Click 'Done'
+    Click 'Clean 3 MB'; Click 'Delete'; Click 'Done'
     Check (-not (Test-Path "$temp\junk")) 'Delete removes the junk'
     Check (Test-Path "$temp\keepme\b.bin") 'a protected folder survives'
     Check ((Test-Path "$temp\fresh.bin") -and (Test-Path "$user\Documents\essay.docx")) 'fresh and personal files survive'
@@ -71,6 +72,9 @@ try {
     Check (@(InBin "$box\home\Downloads\pack.zip").Count -eq 1) 'the archive can be restored from the Recycle Bin'
     $null = Find 'Scan again'; Click 'Duplicates'; Click 'Select suggested'; Click 'Recycle 1 MB'; Click 'Move to Recycle Bin'; Click 'Done'
     Check (-not (Test-Path "$user\Documents\report (1).pdf") -and (Test-Path "$user\Documents\report.pdf")) 'the copy goes, the original stays'
+
+    Click 'Old installers'; Click 'Select all'; Click 'Recycle 1 MB'; Click 'Move to Recycle Bin'; Click 'Done'
+    Check (-not (Test-Path "$user\Downloads\OldSetup.exe")) 'Select all recycles old installers'
 
     'Projects'
     Click 'Projects'; Click ('web  ' + [char]0x203A + '  node_modules'); Click 'Delete 2 MB'; Click 'Delete'; Click 'Done'
@@ -90,6 +94,9 @@ try {
     'Tune-up'
     Click 'Tune-up'; Click "Run: Fix websites that won't load"
     Check ($null -ne (Find 'Done' 'Text')) 'the DNS cache is emptied without administrator rights'
+
+    for ($i = 0; $i -lt 50 -and (Test-Path "$user\AppData\Local\Deorbit\pending.txt"); $i++) { Start-Sleep -Milliseconds 100 }
+    Check (-not (Get-ChildItem $box -Recurse -Force -Filter '*.deorbit-deleting')) 'the background sweep left nothing behind'
 
     'History'
     Click 'History'
