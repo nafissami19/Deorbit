@@ -1,0 +1,293 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Deorbit" Width="1180" Height="800" MinWidth="960" MinHeight="710"
+        WindowStartupLocation="CenterScreen" Background="#05070D" Foreground="#F4F3F0"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13.5"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <SolidColorBrush x:Key="Glass" Color="#A60A0C12"/>
+    <SolidColorBrush x:Key="Hover" Color="#1FFFFFFF"/>
+    <SolidColorBrush x:Key="Line" Color="#24FFFFFF"/>
+    <SolidColorBrush x:Key="Track" Color="#2BFFFFFF"/>
+    <SolidColorBrush x:Key="Text" Color="#F4F3F0"/>
+    <SolidColorBrush x:Key="Muted" Color="#BFC3CB"/>
+    <SolidColorBrush x:Key="Warn" Color="#FFB199"/>
+    <SolidColorBrush x:Key="Accent" Color="#9CCBFF"/>
+    <SolidColorBrush x:Key="OnAccent" Color="#0A0D14"/>
+    <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <FontFamily x:Key="Display">Segoe UI Variable Display, Segoe UI</FontFamily>
+
+    <Style x:Key="Focus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+      <Rectangle Margin="-3" RadiusX="10" RadiusY="10" Stroke="#FFFFFF" StrokeThickness="2"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="H1" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource Display}"/><Setter Property="FontSize" Value="32"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style x:Key="Sub" TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,4,0,0"/><Setter Property="LineHeight" Value="20"/></Style>
+    <Style x:Key="Label" TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="FontSize" Value="12.5"/></Style>
+    <Style x:Key="Big" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource Display}"/><Setter Property="FontSize" Value="28"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,2,0,2"/></Style>
+    <Style x:Key="Panel" TargetType="Border"><Setter Property="Background" Value="{StaticResource Glass}"/><Setter Property="CornerRadius" Value="14"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="BorderThickness" Value="1"/></Style>
+    <Style x:Key="Head" TargetType="StackPanel"><Setter Property="DockPanel.Dock" Value="Top"/><Setter Property="Height" Value="116"/><Setter Property="Margin" Value="6,0,280,0"/></Style>
+    <Style x:Key="Bar" TargetType="DockPanel"><Setter Property="DockPanel.Dock" Value="Bottom"/><Setter Property="Margin" Value="6,14,0,0"/><Setter Property="Height" Value="42"/></Style>
+
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="Background" Value="#26FFFFFF"/>
+      <Setter Property="Padding" Value="18,9"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Grid><Border Background="{TemplateBinding Background}" CornerRadius="20"/><Border x:Name="h" Background="#FFFFFF" Opacity="0" CornerRadius="20"/>
+          <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="h" Property="Opacity" Value="0.14"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Primary" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource OnAccent}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="14"/>
+      <Setter Property="Padding" Value="24,10"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Grid x:Name="g" RenderTransformOrigin="0.5,0.5"><Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
+          <Border Background="{DynamicResource Accent}" CornerRadius="21"/><Border x:Name="h" Background="#FFFFFF" Opacity="0" CornerRadius="21"/>
+          <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="h" Property="Opacity" Value="0.4"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="g" Property="RenderTransform"><Setter.Value><ScaleTransform ScaleX="0.97" ScaleY="0.97"/></Setter.Value></Setter></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="g" Property="Opacity" Value="0.35"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Icon" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="FontFamily" Value="{StaticResource Icons}"/><Setter Property="FontSize" Value="14"/><Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/></Style>
+    <Style x:Key="Caption" TargetType="Button" BasedOn="{StaticResource Icon}"><Setter Property="FontSize" Value="10"/><Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="Background" Value="#33000000"/><Setter Property="Margin" Value="6,0,0,0"/><Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/><Setter Property="IsTabStop" Value="False"/></Style>
+
+    <Style x:Key="Nav" TargetType="RadioButton">
+      <Setter Property="GroupName" Value="nav"/><Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Grid Width="84" Height="68" Background="Transparent">
+          <Ellipse x:Name="ring" Width="46" Height="46" VerticalAlignment="Top" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Opacity="0"/>
+          <Image x:Name="im" Source="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Width="28" Height="28" VerticalAlignment="Top" Margin="0,9,0,0" Opacity="0.8" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,46,0,0" TextElement.FontSize="11.5"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="im" Property="Opacity" Value="1"/><Setter Property="Foreground" Value="{StaticResource Text}"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="im" Property="Opacity" Value="1"/><Setter Property="Foreground" Value="{StaticResource Text}"/><Setter TargetName="im" Property="Width" Value="36"/><Setter TargetName="im" Property="Height" Value="36"/><Setter TargetName="im" Property="Margin" Value="0,5,0,0"/><Setter TargetName="ring" Property="Opacity" Value="1"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Tab" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/><Setter Property="Margin" Value="0,0,4,0"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="b" Background="Transparent" CornerRadius="16" Padding="15,7"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Hover}"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{StaticResource OnAccent}"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/><Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <Border Background="Transparent" Padding="4"><Grid Width="20" Height="20"><Ellipse x:Name="o" Stroke="#A8FFFFFF" StrokeThickness="1.5"/>
+          <Grid x:Name="on" Opacity="0"><Ellipse Fill="{DynamicResource Accent}"/>
+            <TextBlock Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="11" Foreground="{StaticResource OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid></Grid></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="on" Property="Opacity" Value="1"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.3"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Switch" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/><Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <Grid Width="42" Height="24"><Border Background="{StaticResource Track}" CornerRadius="12"/><Border x:Name="b" Background="{DynamicResource Accent}" CornerRadius="12" Opacity="0"/>
+          <Ellipse x:Name="k" Width="16" Height="16" Fill="#F4F3F0" HorizontalAlignment="Left" Margin="4,0"></Ellipse></Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="k" Property="Fill" Value="{StaticResource OnAccent}"/><Setter TargetName="b" Property="Opacity" Value="1"/><Setter TargetName="k" Property="HorizontalAlignment" Value="Right"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ProgressBar">
+      <Setter Property="Height" Value="6"/><Setter Property="Maximum" Value="1"/><Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ProgressBar">
+        <Grid><Border x:Name="PART_Track" Background="{StaticResource Track}" CornerRadius="3"/><Border x:Name="PART_Indicator" Background="{DynamicResource Accent}" CornerRadius="3" HorizontalAlignment="Left"/></Grid></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Thumb" TargetType="Thumb"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb">
+      <Border x:Name="t" Background="#50FFFFFF" CornerRadius="3" Margin="3,0"/>
+      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="t" Property="Background" Value="#90FFFFFF"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+    <Style TargetType="ScrollBar"><Setter Property="Width" Value="12"/><Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar"><Track x:Name="PART_Track" IsDirectionReversed="True"><Track.Thumb><Thumb Style="{StaticResource Thumb}" MinHeight="30"/></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter></Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#33000000"/><Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="CaretBrush" Value="{StaticResource Text}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
+        <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="19" Padding="14,8"><Grid><ScrollViewer x:Name="PART_ContentHost"/>
+          <TextBlock x:Name="hint" Text="{TemplateBinding Tag}" Foreground="{StaticResource Muted}" Margin="3,0" IsHitTestVisible="False" Visibility="Collapsed"/></Grid></Border>
+        <ControlTemplate.Triggers><Trigger Property="Text" Value=""><Setter TargetName="hint" Property="Visibility" Value="Visible"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ListBox">
+      <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Foreground" Value="{StaticResource Text}"/>
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/><Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+      <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel"/><Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/><Setter Property="VirtualizingPanel.CacheLength" Value="1"/><Setter Property="VirtualizingPanel.CacheLengthUnit" Value="Page"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBox">
+        <ScrollViewer Focusable="False" CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsPresenter/></ScrollViewer></ControlTemplate></Setter.Value></Setter>
+      <Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ListBoxItem">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/><Setter Property="Margin" Value="4,0,8,0"/><Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="b" Background="Transparent" CornerRadius="10"><ContentPresenter/></Border>
+          <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#14FFFFFF"/></Trigger></ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ToolTip"><Setter Property="Background" Value="#F0171A22"/><Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="BorderBrush" Value="#40FFFFFF"/><Setter Property="Padding" Value="10,7"/><Setter Property="MaxWidth" Value="520"/></Style>
+    <BooleanToVisibilityConverter x:Key="Vis"/>
+
+    <DataTemplate x:Key="Row">
+      <StackPanel>
+        <TextBlock Text="{Binding Header}" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" FontSize="12.5" Margin="12,16,0,4">
+          <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Header}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+        <Grid Margin="8,9" Background="Transparent">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="92"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <CheckBox IsChecked="{Binding Checked, Mode=TwoWay}" IsEnabled="{Binding CanCheck}" Visibility="{Binding HasCheck, Converter={StaticResource Vis}}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Title}"/>
+          <Grid Grid.Column="1" Width="34" Height="34" Margin="4,0,10,0" Visibility="{Binding HasPicture, Converter={StaticResource Vis}}"><Border CornerRadius="8" Background="#1FFFFFFF"/><TextBlock Text="{Binding Letter}" FontWeight="SemiBold" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/><Border CornerRadius="8" Background="#FF14161C" Visibility="{Binding GotPicture, Converter={StaticResource Vis}}"/><Image Source="{Binding Picture}" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality"/></Grid>
+          <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="4,0,12,0"><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Detail}" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" ToolTip="{Binding Detail}"/></StackPanel>
+          <TextBlock Grid.Column="3" Text="{Binding Note}" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,10,0" MaxWidth="330" TextTrimming="CharacterEllipsis" ToolTip="{Binding Note}"/>
+          <TextBlock Grid.Column="4" Text="{Binding SizeText}" VerticalAlignment="Center" TextAlignment="Right" FontWeight="SemiBold"/>
+          <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="8,0,0,0">
+            <Button Style="{StaticResource Icon}" Tag="{Binding Action1}" Content="{Binding Icon1}" ToolTip="{Binding Tip1}" AutomationProperties.Name="{Binding Tip1}" Visibility="{Binding Has1, Converter={StaticResource Vis}}"/>
+            <Button Style="{StaticResource Icon}" Tag="{Binding Action2}" Content="{Binding Icon2}" ToolTip="{Binding Tip2}" AutomationProperties.Name="{Binding Tip2}" Visibility="{Binding Has2, Converter={StaticResource Vis}}"/></StackPanel>
+        </Grid>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="CleanRow"><StackPanel><ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Row}"/>
+        <ItemsControl ItemsSource="{Binding Children}" Margin="48,0,8,8" Focusable="False" Visibility="{Binding Expanded, Converter={StaticResource Vis}}">
+          <ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,1">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="80"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Title}" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Title}"/>
+            <TextBlock Grid.Column="1" Text="{Binding Note}" Style="{StaticResource Label}" Foreground="{StaticResource Warn}" Margin="10,0" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="2" Text="{Binding SizeText}" Style="{StaticResource Label}" TextAlignment="Right" VerticalAlignment="Center"/>
+            <Button Grid.Column="3" Style="{StaticResource Icon}" Width="28" Height="26" Tag="{Binding Action1}" Content="{Binding Icon1}" ToolTip="{Binding Tip1}" AutomationProperties.Name="{Binding Tip1}" Visibility="{Binding Has1, Converter={StaticResource Vis}}"/>
+          </Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+    </StackPanel></DataTemplate>
+    <DataTemplate x:Key="SwitchRow">
+      <Grid Margin="12,11"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel Margin="0,0,16,0"><TextBlock Text="{Binding Title}"/><TextBlock Text="{Binding Detail}" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" ToolTip="{Binding Detail}"/></StackPanel>
+        <TextBlock Grid.Column="1" Text="{Binding Note}" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+        <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding Checked, Mode=TwoWay}" IsEnabled="{Binding CanCheck}" AutomationProperties.Name="{Binding Title}"/></Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="SpaceRow">
+      <Grid Margin="10,7"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="78"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" FontSize="15"/>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/><ProgressBar Value="{Binding Fraction, Mode=OneWay}" Height="3" Margin="0,6,0,0"/></StackPanel>
+        <TextBlock Grid.Column="2" Text="{Binding SizeText}" TextAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="6,0,0,0" Width="64">
+          <Button Style="{StaticResource Icon}" Tag="{Binding Action1}" Content="{Binding Icon1}" ToolTip="{Binding Tip1}" AutomationProperties.Name="{Binding Tip1}" Visibility="{Binding Has1, Converter={StaticResource Vis}}"/>
+          <Button Style="{StaticResource Icon}" Tag="{Binding Action2}" Content="{Binding Icon2}" ToolTip="{Binding Tip2}" AutomationProperties.Name="{Binding Tip2}" Visibility="{Binding Has2, Converter={StaticResource Vis}}"/></StackPanel></Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="ProcRow">
+      <Grid Margin="10,5"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="70"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/><TextBlock Grid.Column="1" Text="{Binding Note}" Foreground="{StaticResource Muted}" TextAlignment="Right"/><TextBlock Grid.Column="2" Text="{Binding SizeText}" TextAlignment="Right" FontWeight="SemiBold"/></Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="DriveRow">
+      <StackPanel Margin="0,10,0,6"><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" FontWeight="SemiBold"/><TextBlock Text="{Binding Title}"/></DockPanel>
+        <ProgressBar Value="{Binding Fraction, Mode=OneWay}" Margin="0,8,0,6"/><TextBlock Text="{Binding Detail}" Style="{StaticResource Label}"/></StackPanel>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid x:Name="Root">
+    <ContentControl x:Name="Sky" Focusable="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    <Grid x:Name="Shell">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Border Background="#4D05070C" BorderBrush="#14FFFFFF" BorderThickness="0,0,1,0">
+        <Grid><StackPanel VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,11,0,0" IsHitTestVisible="False"><Image x:Name="Logo" Width="42" Height="42" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock Text="Deorbit" FontFamily="{StaticResource Display}" FontSize="13.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,3,0,0"/></StackPanel>
+        <StackPanel x:Name="NavBar" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,78,0,8">
+          <RadioButton x:Name="NavClean" Style="{StaticResource Nav}" Content="Clean"/><RadioButton x:Name="NavOverview" Style="{StaticResource Nav}" Content="Status"/><RadioButton x:Name="NavSpace" Style="{StaticResource Nav}" Content="Disk space"/>
+          <RadioButton x:Name="NavFiles" Style="{StaticResource Nav}" Content="Downloads"/><RadioButton x:Name="NavProjects" Style="{StaticResource Nav}" Content="Projects"/><RadioButton x:Name="NavApps" Style="{StaticResource Nav}" Content="Apps"/>
+          <RadioButton x:Name="NavStartup" Style="{StaticResource Nav}" Content="Startup"/><RadioButton x:Name="NavTune" Style="{StaticResource Nav}" Content="Tune-up"/><RadioButton x:Name="NavHistory" Style="{StaticResource Nav}" Content="History"/>
+        </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Centre stage, shared by every page while something is starting, scanning or finishing -->
+      <StackPanel x:Name="Hero" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Top" Width="640">
+        <TextBlock x:Name="HeroBig" FontFamily="{StaticResource Display}" FontSize="46" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+        <TextBlock x:Name="HeroSub" Foreground="{StaticResource Muted}" FontSize="14.5" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,20" LineHeight="21" MinHeight="21"/>
+        <StackPanel x:Name="HeroButtons" Orientation="Horizontal" HorizontalAlignment="Center"/>
+      </StackPanel>
+
+      <Grid x:Name="Pages" Grid.Column="1" Margin="28,34,24,22">
+        <DockPanel x:Name="PageClean">
+          <StackPanel Style="{StaticResource Head}"><TextBlock x:Name="ClTitle" Style="{StaticResource H1}" Text="Clean"/><TextBlock x:Name="ClSub" Style="{StaticResource Sub}" Text="Click a row to see exactly what is in it. Nothing is removed until you press Clean and confirm."/></StackPanel>
+          <DockPanel Style="{StaticResource Bar}"><Button x:Name="ClGo" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Clean"/><Button x:Name="ClScan" HorizontalAlignment="Left" Content="Scan again"/></DockPanel>
+          <Border Style="{StaticResource Panel}"><ListBox x:Name="ClList" ItemTemplate="{StaticResource CleanRow}" Margin="4,4,0,8"/></Border>
+        </DockPanel>
+
+        <DockPanel x:Name="PageOverview">
+          <StackPanel Style="{StaticResource Head}"><TextBlock Style="{StaticResource H1}" Text="Status"/><TextBlock x:Name="OvSub" Style="{StaticResource Sub}"/></StackPanel>
+          <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,-12,12" Height="142">
+            <Border Style="{StaticResource Panel}" Margin="0,0,12,0" Padding="18,14"><DockPanel><TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" Text="Processor"/><TextBlock DockPanel.Dock="Top" x:Name="CpuBig" Style="{StaticResource Big}" Text="–"/><ContentControl x:Name="CpuGraph" Focusable="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/></DockPanel></Border>
+            <Border Style="{StaticResource Panel}" Margin="0,0,12,0" Padding="18,14"><DockPanel><TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" Text="Memory"/><TextBlock DockPanel.Dock="Top" x:Name="MemBig" Style="{StaticResource Big}" Text="–"/><ContentControl x:Name="MemGraph" Focusable="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/></DockPanel></Border>
+            <Border Style="{StaticResource Panel}" Margin="0,0,12,0" Padding="18,14"><DockPanel><TextBlock DockPanel.Dock="Top" x:Name="GpuLabel" Style="{StaticResource Label}" Text="Graphics"/><TextBlock DockPanel.Dock="Top" x:Name="GpuBig" Style="{StaticResource Big}" Text="–"/><TextBlock x:Name="GpuSub" Style="{StaticResource Label}" TextWrapping="Wrap"/></DockPanel></Border>
+            <Border Style="{StaticResource Panel}" Margin="0,0,12,0" Padding="18,14"><DockPanel><TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" Text="Network"/><TextBlock DockPanel.Dock="Top" x:Name="NetBig" Style="{StaticResource Big}" Text="–"/><TextBlock x:Name="NetSub" Style="{StaticResource Label}"/></DockPanel></Border>
+          </UniformGrid>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.35*"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Panel}" Padding="20,16"><StackPanel><TextBlock Text="Drives" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,4"/><ItemsControl x:Name="Drives" ItemTemplate="{StaticResource DriveRow}" Focusable="False"/></StackPanel></Border>
+            <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="10,16,4,8"><DockPanel><Grid DockPanel.Dock="Top" Margin="14,0,22,6"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="70"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
+                <TextBlock Text="Using the most memory" FontWeight="SemiBold" FontSize="15"/><TextBlock Grid.Column="1" Text="CPU" Style="{StaticResource Label}" TextAlignment="Right" VerticalAlignment="Bottom"/><TextBlock Grid.Column="2" Text="Memory" Style="{StaticResource Label}" TextAlignment="Right" VerticalAlignment="Bottom"/></Grid>
+              <ListBox x:Name="Procs" ItemTemplate="{StaticResource ProcRow}"/></DockPanel></Border></Grid>
+        </DockPanel>
+
+        <DockPanel x:Name="PageSpace">
+          <StackPanel Style="{StaticResource Head}"><TextBlock Style="{StaticResource H1}" Text="Disk space"/><TextBlock x:Name="SpSub" Style="{StaticResource Sub}"/></StackPanel>
+          <DockPanel Style="{StaticResource Bar}"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><RadioButton x:Name="SpByFolder" GroupName="sp" Style="{StaticResource Tab}" Content="Folders" IsChecked="True"/><RadioButton x:Name="SpByFile" GroupName="sp" Style="{StaticResource Tab}" Content="Largest files" Margin="0"/></StackPanel>
+            <Button x:Name="SpOther" Content="Scan another drive" HorizontalAlignment="Left"/></DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8"><Button x:Name="SpUp" Style="{StaticResource Icon}" Background="#26FFFFFF" Content="&#xE74A;" ToolTip="Up one folder" AutomationProperties.Name="Up one folder"/><TextBlock x:Name="SpPath" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/></DockPanel>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.25*"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Panel}"><ListBox x:Name="SpList" ItemTemplate="{StaticResource SpaceRow}" Margin="4,8,0,8"/></Border>
+            <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="6"><Grid ClipToBounds="True"><ContentControl x:Name="SpMap" Focusable="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/></Grid></Border></Grid>
+        </DockPanel>
+
+        <DockPanel x:Name="PageFiles">
+          <StackPanel Style="{StaticResource Head}"><TextBlock Style="{StaticResource H1}" Text="Downloads"/><TextBlock x:Name="FiSub" Style="{StaticResource Sub}"/></StackPanel>
+          <DockPanel Style="{StaticResource Bar}"><Button x:Name="FiGo" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Move to Recycle Bin"/><StackPanel Orientation="Horizontal"><Button x:Name="FiPick" Content="Select suggested" Margin="0,0,8,0"/><Button x:Name="FiScan" Content="Scan again"/></StackPanel></DockPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10"><RadioButton x:Name="FiArc" GroupName="fi" Style="{StaticResource Tab}" Content="Already extracted" IsChecked="True"/><RadioButton x:Name="FiIns" GroupName="fi" Style="{StaticResource Tab}" Content="Old installers"/><RadioButton x:Name="FiDup" GroupName="fi" Style="{StaticResource Tab}" Content="Duplicates"/></StackPanel>
+          <Border Style="{StaticResource Panel}"><ListBox x:Name="FiList" ItemTemplate="{StaticResource Row}" Margin="4,8,0,8"/></Border>
+        </DockPanel>
+
+        <DockPanel x:Name="PageProjects">
+          <StackPanel Style="{StaticResource Head}"><TextBlock Style="{StaticResource H1}" Text="Projects"/><TextBlock x:Name="PrSub" Style="{StaticResource Sub}"/></StackPanel>
+          <DockPanel Style="{StaticResource Bar}"><Button x:Name="PrGo" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Delete"/><StackPanel Orientation="Horizontal"><Button x:Name="PrPick" Content="Select unused for 30+ days" Margin="0,0,8,0"/><Button x:Name="PrScan" Content="Scan again"/></StackPanel></DockPanel>
+          <Border Style="{StaticResource Panel}"><ListBox x:Name="PrList" ItemTemplate="{StaticResource Row}" Margin="4,8,0,8"/></Border>
+        </DockPanel>
+
+        <DockPanel x:Name="PageApps">
+          <StackPanel Style="{StaticResource Head}"><TextBlock Style="{StaticResource H1}" Text="Apps"/><TextBlock x:Name="ApSub" Style="{StaticResource Sub}"/></StackPanel>
+          <DockPanel Style="{StaticResource Bar}"><Button x:Name="ApStore" DockPanel.Dock="Right" Content="Microsoft Store apps" ToolTip="Opens Windows Settings, which also lists Microsoft Store apps"/><TextBox x:Name="ApFind" Width="280" HorizontalAlignment="Left" VerticalAlignment="Center" Tag="Search apps" AutomationProperties.Name="Search apps"/></DockPanel>
+          <Border Style="{StaticResource Panel}"><ListBox x:Name="ApList" ItemTemplate="{StaticResource Row}" Margin="4,8,0,8"/></Border>
+        </DockPanel>
+
+        <DockPanel x:Name="PageStartup">
+          <StackPanel Style="{StaticResource Head}"><TextBlock Style="{StaticResource H1}" Text="Startup"/><TextBlock x:Name="StSub" Style="{StaticResource Sub}"/></StackPanel>
+          <Border Style="{StaticResource Panel}"><ListBox x:Name="StList" ItemTemplate="{StaticResource SwitchRow}" Margin="4,8,0,8"/></Border>
+        </DockPanel>
+
+        <DockPanel x:Name="PageTune">
+          <StackPanel Style="{StaticResource Head}"><TextBlock Style="{StaticResource H1}" Text="Tune-up"/><TextBlock Style="{StaticResource Sub}" Text="Fixes for specific problems. Run one when you need it; none of them has to be run regularly."/></StackPanel>
+          <Border Style="{StaticResource Panel}" VerticalAlignment="Top"><ListBox x:Name="TuList" ItemTemplate="{StaticResource Row}" Margin="4,8,0,8"/></Border>
+        </DockPanel>
+
+        <DockPanel x:Name="PageHistory">
+          <StackPanel Style="{StaticResource Head}"><TextBlock Style="{StaticResource H1}" Text="History"/><TextBlock x:Name="HiSub" Style="{StaticResource Sub}"/></StackPanel>
+          <DockPanel Style="{StaticResource Bar}"><TextBlock DockPanel.Dock="Right" Style="{StaticResource Label}" VerticalAlignment="Center" Text="Planet maps: Solar System Scope, CC BY 4.0, from NASA data"/><Button x:Name="HiOpen" Content="Open log file" HorizontalAlignment="Left"/></DockPanel>
+          <Border Style="{StaticResource Panel}"><ListBox x:Name="HiList" ItemTemplate="{StaticResource Row}" Margin="4,8,0,8"/></Border>
+        </DockPanel>
+      </Grid>
+    </Grid>
+
+    <StackPanel x:Name="Captions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,10,0">
+      <Button x:Name="CapMin" Style="{StaticResource Caption}" Content="&#xE921;" AutomationProperties.Name="Minimise"/><Button x:Name="CapMax" Style="{StaticResource Caption}" Content="&#xE922;" AutomationProperties.Name="Maximise"/><Button x:Name="CapClose" Style="{StaticResource Caption}" Content="&#xE8BB;" AutomationProperties.Name="Close"/>
+    </StackPanel>
+
+    <Grid x:Name="Dim" Background="#99020308" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+      <Border x:Name="DlBox" Background="#F2141720" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="18" Padding="28,24" MaxWidth="520" MinWidth="400" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"><Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
+        <StackPanel><TextBlock x:Name="DlTitle" FontFamily="{StaticResource Display}" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" Margin="0,8,0,20" Focusable="False"><TextBlock x:Name="DlBody" Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="21"/></ScrollViewer>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="DlNo" Content="Cancel" Margin="0,0,8,0"/><Button x:Name="DlYes" Style="{StaticResource Primary}"/></StackPanel></StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

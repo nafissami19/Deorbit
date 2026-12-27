@@ -1,0 +1,4 @@
+# Built by build.ps1
+Deorbit.exe
+*.pdb
+__pycache__/
